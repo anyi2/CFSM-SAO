@@ -283,6 +283,29 @@ describe("insertMetricGapSentinels — three-state ping semantics", () => {
     expect(at(out, 300)).toMatchObject({ A: 12, B: 22 });
   });
 
+  it("tolerates short Ping sampling jitter but still breaks a sustained outage", () => {
+    const points: TimedMetricPoint[] = [
+      { time: 0, A: 10 },
+      { time: 150, A: 11 },
+      { time: 300, A: 12 },
+      { time: 500, A: 13 },
+      { time: 560, A: 14 },
+    ];
+
+    const out = insertMetricGapSentinels(points, {
+      intervals: new Map([["A", 60]]),
+      defaultInterval: 60,
+      matchToleranceRatio: 2,
+    });
+
+    // 150s 的相邻样本差异（2.5 × interval）视为短暂采样抖动，不制造断点。
+    expect(at(out, 60)).toBeUndefined();
+    expect(at(out, 150)?.A).toBe(11);
+    // 200s 的间隔超过 3 × interval 容忍阈值，仍然切断真正的长缺口。
+    expect(at(out, 360)?.A).toBeNull();
+    expect(at(out, 500)?.A).toBe(13);
+  });
+
   it("keeps a longer outage broken across another task's newly inserted sentinels", () => {
     const out = insertMetricGapSentinels([
       { time: 0, A: 10, B: 20 },
