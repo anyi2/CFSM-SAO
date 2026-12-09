@@ -1269,7 +1269,16 @@ async function syncSingleServer(uuid: string): Promise<void> {
     const server = await getServerDetail(uuid);
     const now = Date.now();
     const current = state.rawByUuid[uuid];
-    const merged = current ? mergeServerPatch(current, server as unknown as Record<string, unknown>) : server;
+    const currentUpdatedAt = normalizeTimestamp(current?.last_updated || current?.timestamp);
+    const detailUpdatedAt = normalizeTimestamp(server.last_updated || server.timestamp);
+    const keepNewerRealtimeState =
+      current != null &&
+      shouldPreserveNewerRealtimeState(currentUpdatedAt, detailUpdatedAt);
+    const merged = !current
+      ? server
+      : keepNewerRealtimeState
+        ? current
+        : mergeServerPatch(current, server as unknown as Record<string, unknown>, detailUpdatedAt);
     const nextRawByUuid = { ...state.rawByUuid, [uuid]: merged };
     const applied = applyRawUpdates(nextRawByUuid, new Set([uuid]), now);
     commit({
