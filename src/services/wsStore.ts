@@ -246,6 +246,22 @@ export function shouldTrustSnapshotRate(
   return Number.isFinite(snapshotAgeMs) && snapshotAgeMs <= SNAPSHOT_RATE_MAX_AGE_MS;
 }
 
+/**
+ * Whether a previously received realtime report is newer than an incoming REST snapshot.
+ * Missing/invalid snapshot timestamps must never rewind a known-good realtime report.
+ */
+export function shouldPreserveNewerRealtimeState(
+  realtimeUpdatedAt: number,
+  snapshotUpdatedAt: number,
+): boolean {
+  if (!Number.isFinite(realtimeUpdatedAt) || realtimeUpdatedAt <= 0) return false;
+  return (
+    !Number.isFinite(snapshotUpdatedAt) ||
+    snapshotUpdatedAt <= 0 ||
+    realtimeUpdatedAt > snapshotUpdatedAt
+  );
+}
+
 /** 增量样本可能不带累计量，缺样时沿用上一帧，避免卡片闪 0。 */
 function carryForwardTotals(next: NodeMetrics, previous: NodeMetrics): NodeMetrics {
   const trafficUp = resolveTrafficTotal(previous.trafficUp, next.trafficUp);
@@ -721,11 +737,19 @@ async function performServersSync() {
       if (!metaUnchanged) touchedMeta.add(uuid);
 
       const previousMetrics = state.metricsByUuid[uuid];
-      // 列表接口自带最新指标，可直接作为实时值使用。
+      const previousRaw = state.rawByUuid[uuid];
+      // REST 列表可能来自缓存；不能用较旧快照回退已收到的 WebSocket 报告。
       const restMetrics = carryForwardTotals(
         toNodeMetrics(server, now, previousMetrics),
         previousMetrics ?? emptyNodeMetrics(info, isServerOnline(server, now)),
       );
+      const preserveNewerRealtimeState =
+        previousRaw != null &&
+        previousMetrics != null &&
+        shouldPreserveNewerRealtimeState(previousMetrics.updatedAt, restMetrics.updatedAt);
+      if (preserveNewerRealtimeState && previousRaw) {
+        rawByUuid[uuid] = previousRaw;
+      }
       // `/api/servers` 是缓存快照，`last_updated` 常比 WS 推来的样本旧十几到几十秒，而其中的
       // 瞬时速率又明显偏高（线上实测个别节点 REST 24KB/s vs WS 0.8KB/s，合计约 4 倍）。
       // 每 30 秒一次的全量刷新若照单全收，就会拿这份旧值盖掉新鲜的 WS 实时值，
@@ -738,10 +762,11 @@ async function performServersSync() {
         realtimeKnownUnavailable(),
       );
       const nextMetrics =
-        previousMetrics && previousMetrics.updatedAt > restMetrics.updatedAt
+        preserveNewerRealtimeState && previousMetrics
           ? {
               ...previousMetrics,
-              online: restMetrics.online,
+              // Online is part of the report state; a stale REST flag must not override newer WS data.
+              online: previousMetrics.online,
               trafficUp: restMetrics.trafficUp,
               trafficDown: restMetrics.trafficDown,
               trafficUpMonthly: restMetrics.trafficUpMonthly,
