@@ -577,3 +577,25 @@ describe("inferIntervalSeconds", () => {
     expect(inferIntervalSeconds([1000])).toBeUndefined();
   });
 });
+
+describe("mergeServerPatch online freshness", () => {
+  it("drops a stale backend online flag when a newer heartbeat omits is_online", () => {
+    const base = server({ is_online: false, last_updated: NOW, timestamp: NOW });
+    const merged = mergeServerPatch(base, { cpu: 42 }, NOW + 5_000);
+
+    expect(merged.is_online).toBeUndefined();
+    expect(isServerOnline(merged, NOW + 5_000)).toBe(true);
+  });
+
+  it("honors an explicit online flag from the newer report", () => {
+    const base = server({ is_online: true, last_updated: NOW, timestamp: NOW });
+    const merged = mergeServerPatch(
+      base,
+      { is_online: false, cpu: 42 },
+      NOW + 5_000,
+    );
+
+    expect(merged.is_online).toBe(false);
+    expect(isServerOnline(merged, NOW + 5_000)).toBe(false);
+  });
+});
