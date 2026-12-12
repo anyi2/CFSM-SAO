@@ -259,7 +259,13 @@ export const ServersResponseSchema = z
       .passthrough()
       .default({}),
     regionStats: z.record(z.string(), looseNumber).default({}),
-    sysConfig: SysConfigSchema.default({}),
+    sysConfig: SysConfigSchema.default({
+      show_price: true,
+      show_expire: true,
+      show_tf: true,
+      show_time: true,
+      show_three_net_details: true,
+    }),
   })
   .passthrough();
 
