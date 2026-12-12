@@ -246,6 +246,22 @@ export function shouldTrustSnapshotRate(
   return Number.isFinite(snapshotAgeMs) && snapshotAgeMs <= SNAPSHOT_RATE_MAX_AGE_MS;
 }
 
+/**
+ * Whether a previously received realtime report is newer than an incoming REST snapshot.
+ * Missing/invalid snapshot timestamps must never rewind a known-good realtime report.
+ */
+export function shouldPreserveNewerRealtimeState(
+  realtimeUpdatedAt: number,
+  snapshotUpdatedAt: number,
+): boolean {
+  if (!Number.isFinite(realtimeUpdatedAt) || realtimeUpdatedAt <= 0) return false;
+  return (
+    !Number.isFinite(snapshotUpdatedAt) ||
+    snapshotUpdatedAt <= 0 ||
+    realtimeUpdatedAt > snapshotUpdatedAt
+  );
+}
+
 /** 增量样本可能不带累计量，缺样时沿用上一帧，避免卡片闪 0。 */
 function carryForwardTotals(next: NodeMetrics, previous: NodeMetrics): NodeMetrics {
   const trafficUp = resolveTrafficTotal(previous.trafficUp, next.trafficUp);
@@ -721,11 +737,19 @@ async function performServersSync() {
       if (!metaUnchanged) touchedMeta.add(uuid);
 
       const previousMetrics = state.metricsByUuid[uuid];
-      // 列表接口自带最新指标，可直接作为实时值使用。
+      const previousRaw = state.rawByUuid[uuid];
+      // REST 列表可能来自缓存；不能用较旧快照回退已收到的 WebSocket 报告。
       const restMetrics = carryForwardTotals(
         toNodeMetrics(server, now, previousMetrics),
         previousMetrics ?? emptyNodeMetrics(info, isServerOnline(server, now)),
       );
+      const preserveNewerRealtimeState =
+        previousRaw != null &&
+        previousMetrics != null &&
+        shouldPreserveNewerRealtimeState(previousMetrics.updatedAt, restMetrics.updatedAt);
+      if (preserveNewerRealtimeState && previousRaw) {
+        rawByUuid[uuid] = previousRaw;
+      }
       // `/api/servers` 是缓存快照，`last_updated` 常比 WS 推来的样本旧十几到几十秒，而其中的
       // 瞬时速率又明显偏高（线上实测个别节点 REST 24KB/s vs WS 0.8KB/s，合计约 4 倍）。
       // 每 30 秒一次的全量刷新若照单全收，就会拿这份旧值盖掉新鲜的 WS 实时值，
@@ -738,10 +762,11 @@ async function performServersSync() {
         realtimeKnownUnavailable(),
       );
       const nextMetrics =
-        previousMetrics && previousMetrics.updatedAt > restMetrics.updatedAt
+        preserveNewerRealtimeState && previousMetrics
           ? {
               ...previousMetrics,
-              online: restMetrics.online,
+              // Online is part of the report state; a stale REST flag must not override newer WS data.
+              online: previousMetrics.online,
               trafficUp: restMetrics.trafficUp,
               trafficDown: restMetrics.trafficDown,
               trafficUpMonthly: restMetrics.trafficUpMonthly,
@@ -1132,6 +1157,8 @@ let realtimeFocusUuid: string | null = null;
 /** 页面在后台超过缓冲期：实时连接已断开、轮询已暂停（见 HIDDEN_REALTIME_PAUSE_DELAY_MS）。 */
 let hiddenPaused = false;
 let hiddenPauseTimer: number | null = null;
+/** 最近一次进入后台的墙钟时刻；移动端后台冻结定时器时，用于回前台判断是否需要补快照。 */
+let hiddenSince = 0;
 /** 站长设的单次实时连接时长上限（毫秒，0 = 不限），由 RealtimeSessionPrompt 从 `/api/config` 带进来。 */
 let sessionLimitMs = 0;
 /** 本次实时连接从何时开始计时；没有连接时为 0。 */
@@ -1244,7 +1271,16 @@ async function syncSingleServer(uuid: string): Promise<void> {
     const server = await getServerDetail(uuid);
     const now = Date.now();
     const current = state.rawByUuid[uuid];
-    const merged = current ? mergeServerPatch(current, server as unknown as Record<string, unknown>) : server;
+    const currentUpdatedAt = normalizeTimestamp(current?.last_updated || current?.timestamp);
+    const detailUpdatedAt = normalizeTimestamp(server.last_updated || server.timestamp);
+    const keepNewerRealtimeState =
+      current != null &&
+      shouldPreserveNewerRealtimeState(currentUpdatedAt, detailUpdatedAt);
+    const merged = !current
+      ? server
+      : keepNewerRealtimeState
+        ? current
+        : mergeServerPatch(current, server as unknown as Record<string, unknown>, detailUpdatedAt);
     const nextRawByUuid = { ...state.rawByUuid, [uuid]: merged };
     const applied = applyRawUpdates(nextRawByUuid, new Set([uuid]), now);
     commit({
@@ -1283,21 +1319,36 @@ function pauseRealtimeForHidden() {
 
 function handleVisibilityChange() {
   if (document.hidden) {
+    if (hiddenSince === 0) hiddenSince = Date.now();
     if (!hiddenPaused && hiddenPauseTimer == null) {
       hiddenPauseTimer = window.setTimeout(pauseRealtimeForHidden, HIDDEN_REALTIME_PAUSE_DELAY_MS);
     }
     return;
   }
+  const awayMs = hiddenSince > 0 ? Date.now() - hiddenSince : 0;
+  hiddenSince = 0;
   if (hiddenPauseTimer != null) {
     window.clearTimeout(hiddenPauseTimer);
     hiddenPauseTimer = null;
   }
-  if (!hiddenPaused) return;
+  // 移动端系统可能冻结后台 JS 定时器；墙钟超过缓冲期时，即使暂停定时器未触发也要恢复并补拉快照。
+  if (!hiddenPaused && awayMs < HIDDEN_REALTIME_PAUSE_DELAY_MS) return;
   hiddenPaused = false;
   // 因为连接到时限而暂停的，仍等用户点「继续」—— resumeRealtime 里的 realtimePaused() 会挡住。
   resumeRealtime();
 }
 
+
+function handlePageShow(event: PageTransitionEvent) {
+  if (!event.persisted || document.hidden || !started) return;
+  hiddenSince = 0;
+  if (hiddenPauseTimer != null) {
+    window.clearTimeout(hiddenPauseTimer);
+    hiddenPauseTimer = null;
+  }
+  hiddenPaused = false;
+  resumeRealtime();
+}
 function expireRealtimeSession() {
   sessionTimer = null;
   if (sessionLimitMs <= 0 || sessionExpired || connectionsByBase.size === 0) return;
@@ -1389,6 +1440,7 @@ function ensureStarted() {
 
   ensureScrollTrackingStarted();
   document.addEventListener("visibilitychange", handleVisibilityChange);
+  window.addEventListener("pageshow", handlePageShow);
   // 在后台标签页里打开（比如中键新开）时不会触发 visibilitychange，照样开始计缓冲期。
   if (document.hidden) handleVisibilityChange();
   void bootstrap();
@@ -1433,9 +1485,11 @@ function stopStore() {
   closeAllConnections();
   resetWsCoalesceState();
   document.removeEventListener("visibilitychange", handleVisibilityChange);
+  window.removeEventListener("pageshow", handlePageShow);
   if (hiddenPauseTimer != null) window.clearTimeout(hiddenPauseTimer);
   hiddenPauseTimer = null;
   hiddenPaused = false;
+  hiddenSince = 0;
   sessionExpired = false;
   latestBaseByServerId = new Map();
   if (onlineTimer != null) {

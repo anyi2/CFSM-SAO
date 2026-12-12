@@ -222,6 +222,24 @@ describe("页面进后台", () => {
   });
 });
 
+  it("resyncs snapshot when mobile background suspension freezes timers past the grace period", async () => {
+    const store = await loadStore();
+    const release = store.retainStore();
+    await vi.advanceTimersByTimeAsync(0);
+    const syncs = syncCount();
+
+    setHidden(true);
+    // 模拟移动端切后台后系统冻结 JS 定时器：墙钟经过 5 分钟，但 30 秒暂停定时器没有执行。
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    setHidden(false);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(syncCount()).toBe(syncs + 1);
+
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
 describe("实时连接时限（frontend_ws_timeout_minutes）", () => {
   it("disconnects at the limit and stays paused, even across a tab switch, until the user continues", async () => {
     const store = await loadStore();

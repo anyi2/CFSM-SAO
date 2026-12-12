@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bucketPingLoss,
   formatPingTooltipValue,
+  resolveLossCellSpans,
   resolvePingSampleCounts,
 } from "@/utils/pingMetrics";
 
@@ -64,5 +65,22 @@ describe("bucketPingLoss", () => {
     // resolvePingSampleCounts 把「一次采样丢 33%」保留成小数，聚合后不该被抹成 0 或 100。
     const counts = resolvePingSampleCounts({ value: 42, count: 1, loss: 33 });
     expect(bucketPingLoss([{ time: 0, ...counts }], [0])).toEqual([33]);
+  });
+});
+
+
+describe("resolveLossCellSpans", () => {
+  it("centers adjacent samples and leaves unsampled gaps empty", () => {
+    expect(resolveLossCellSpans([0, 10, 20], [0, 40, 0])).toEqual([
+      [-5, 5],
+      [5, 15],
+      [15, 25],
+    ]);
+    expect(resolveLossCellSpans([0, 10, 100, 110], [0, null, null, 0])).toEqual([
+      [-5, 5],
+      null,
+      null,
+      [105, 115],
+    ]);
   });
 });

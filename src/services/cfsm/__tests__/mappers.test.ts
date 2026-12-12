@@ -7,6 +7,7 @@ import {
   resolveCarrierNames,
   parseLatencyWindow,
   PING_TIMEOUT_VALUE,
+  probeLatency,
   historyRowToLoadRecord,
   historyRowsToPingRecords,
   inferIntervalSeconds,
@@ -575,5 +576,40 @@ describe("inferIntervalSeconds", () => {
   it("is undefined without at least two distinct samples", () => {
     expect(inferIntervalSeconds([])).toBeUndefined();
     expect(inferIntervalSeconds([1000])).toBeUndefined();
+  });
+});
+
+describe("mergeServerPatch online freshness", () => {
+  it("drops a stale backend online flag when a newer heartbeat omits is_online", () => {
+    const base = server({ is_online: false, last_updated: NOW, timestamp: NOW });
+    const merged = mergeServerPatch(base, { cpu: 42 }, NOW + 5_000);
+
+    expect(merged.is_online).toBeUndefined();
+    expect(isServerOnline(merged, NOW + 5_000)).toBe(true);
+  });
+
+  it("honors an explicit online flag from the newer report", () => {
+    const base = server({ is_online: true, last_updated: NOW, timestamp: NOW });
+    const merged = mergeServerPatch(
+      base,
+      { is_online: false, cpu: 42 },
+      NOW + 5_000,
+    );
+
+    expect(merged.is_online).toBe(false);
+    expect(isServerOnline(merged, NOW + 5_000)).toBe(false);
+  });
+});
+
+
+describe("probeLatency", () => {
+  it("treats 100% loss as a timeout even when a latency value is present", () => {
+    expect(probeLatency(0, 100)).toBe(PING_TIMEOUT_VALUE);
+    expect(probeLatency(85, 100)).toBe(PING_TIMEOUT_VALUE);
+  });
+
+  it("preserves measured latency for partial loss", () => {
+    expect(probeLatency(85, 20)).toBe(85);
+    expect(probeLatency(0, 0)).toBe(0);
   });
 });

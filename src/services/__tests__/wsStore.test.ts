@@ -4,6 +4,7 @@ import {
   resolveTrafficTotal,
   resolveWsNodeIntervalMs,
   shouldTrustSnapshotRate,
+  shouldPreserveNewerRealtimeState,
 } from "@/services/wsStore";
 
 // 像 resolveTrafficTotals 每个 tick 那样,把一串原始累计读数喂给 resolver:把上一个显示值
@@ -141,5 +142,26 @@ describe("shouldTrustSnapshotRate", () => {
   it("treats a missing timestamp as unusable rather than fresh", () => {
     // last_updated 缺失时 now - 0 是个巨大的年龄，不能当成"刚刚"。
     expect(shouldTrustSnapshotRate(Number.NaN, false)).toBe(false);
+  });
+});
+
+describe("shouldPreserveNewerRealtimeState", () => {
+  it("keeps a newer WebSocket report when the REST snapshot is older", () => {
+    expect(shouldPreserveNewerRealtimeState(12_000, 10_000)).toBe(true);
+  });
+
+  it("keeps a known report when the REST snapshot has no usable timestamp", () => {
+    expect(shouldPreserveNewerRealtimeState(12_000, 0)).toBe(true);
+    expect(shouldPreserveNewerRealtimeState(12_000, Number.NaN)).toBe(true);
+  });
+
+  it("accepts an equally new or newer REST snapshot", () => {
+    expect(shouldPreserveNewerRealtimeState(10_000, 10_000)).toBe(false);
+    expect(shouldPreserveNewerRealtimeState(10_000, 12_000)).toBe(false);
+  });
+
+  it("does not preserve an empty realtime state", () => {
+    expect(shouldPreserveNewerRealtimeState(0, 10_000)).toBe(false);
+    expect(shouldPreserveNewerRealtimeState(Number.NaN, 10_000)).toBe(false);
   });
 });

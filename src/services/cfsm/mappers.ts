@@ -142,9 +142,10 @@ export const PING_TIMEOUT_VALUE = -1;
  */
 export function probeLatency(ping: unknown, loss: unknown): number | null {
   if (ping === false || ping === undefined) return null;
+  const lossNum = toNullableNumber(loss);
+  if (lossNum != null && lossNum >= 100) return PING_TIMEOUT_VALUE;
   const value = toNullableNumber(ping);
   if (value != null) return value;
-  const lossNum = toNullableNumber(loss);
   return lossNum != null && lossNum > 0 ? PING_TIMEOUT_VALUE : null;
 }
 
@@ -571,7 +572,21 @@ export function mergeServerPatch(
     }
   }
 
-  const ts = normalizeTimestamp(sampleTs ?? patch.ts ?? patch.timestamp ?? 0);
+  const baseTs = normalizeTimestamp(base.last_updated || base.timestamp);
+  const ts = normalizeTimestamp(
+    sampleTs ?? patch.ts ?? patch.timestamp ?? patch.last_updated ?? 0,
+  );
+  // A newer heartbeat proves the node has reported again. If this patch does not
+  // carry a fresh is_online flag, discard the stale REST flag and derive status
+  // from the newer report timestamp instead.
+  if (
+    ts > baseTs &&
+    typeof patch.is_online !== "boolean" &&
+    typeof next.is_online === "boolean"
+  ) {
+    delete next.is_online;
+    changed = true;
+  }
   if (ts > 0 && toNumber(next.last_updated, 0) !== ts) {
     next.last_updated = ts;
     next.timestamp = ts;
