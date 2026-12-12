@@ -116,6 +116,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Dependency security gate
+        run: npm audit --audit-level=high
+
       - name: Typecheck
         run: npm run typecheck
 
