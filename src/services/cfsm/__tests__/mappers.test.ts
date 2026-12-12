@@ -7,6 +7,7 @@ import {
   resolveCarrierNames,
   parseLatencyWindow,
   PING_TIMEOUT_VALUE,
+  probeLatency,
   historyRowToLoadRecord,
   historyRowsToPingRecords,
   inferIntervalSeconds,
@@ -597,5 +598,18 @@ describe("mergeServerPatch online freshness", () => {
 
     expect(merged.is_online).toBe(false);
     expect(isServerOnline(merged, NOW + 5_000)).toBe(false);
+  });
+});
+
+
+describe("probeLatency", () => {
+  it("treats 100% loss as a timeout even when a latency value is present", () => {
+    expect(probeLatency(0, 100)).toBe(PING_TIMEOUT_VALUE);
+    expect(probeLatency(85, 100)).toBe(PING_TIMEOUT_VALUE);
+  });
+
+  it("preserves measured latency for partial loss", () => {
+    expect(probeLatency(85, 20)).toBe(85);
+    expect(probeLatency(0, 0)).toBe(0);
   });
 });
