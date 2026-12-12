@@ -20,6 +20,8 @@ jobs:
       - name: Upgrade Zod to patched major release and refresh compatible dependencies
         run: |
           set -euo pipefail
+          npm install --global npm@12.2.3
+          npm --version
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund 'zod@^4.6.7'
           npm audit fix --package-lock-only --ignore-scripts --no-fund
       - name: Audit refreshed dependency tree
