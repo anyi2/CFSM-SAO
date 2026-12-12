@@ -1,0 +1,49 @@
+name: Temporary dependency lockfile refresh
+
+on:
+  push:
+    branches:
+      - fix/dependency-security-and-calver-version-check
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Upgrade Zod to patched major release and refresh compatible dependencies
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund 'zod@^4.6.7'
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+      - name: Audit refreshed dependency tree
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > npm-audit.json
+          audit_status=$?
+          set -e
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+          console.log("Audit summary:", JSON.stringify(report.metadata?.vulnerabilities ?? {}));
+          for (const [name, issue] of Object.entries(report.vulnerabilities ?? {})) {
+            console.log(name, "severity=" + issue.severity, "range=" + issue.range, "fix=" + JSON.stringify(issue.fixAvailable));
+          }
+          NODE
+          echo "npm audit exit code: $audit_status"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: refreshed-dependency-lockfile
+          path: |
+            package.json
+            package-lock.json
+            npm-audit.json
+          if-no-files-found: error
+          retention-days: 3
