@@ -1,6 +1,6 @@
 # Anyi2 CFSM-SAO 优化与验收路线
 
-所有专属改动仅进入 `preview`，在线预览仅发布至 `dist-preview`。本项目不自动修改 `main` 或正式 `dist`。
+采用 PR 工作流维护正式源码：功能分支经 PR 和 CI 验证后合并到 `main`，正式构建自动发布到 `dist`；`preview` 分支仅用于在线验收，构建产物发布到 `dist-preview`。两个发布目标互相隔离。
 
 ## 已实现
 
@@ -18,7 +18,8 @@
 
 ## 安全审计状态
 
-2026-11-15 的 GitHub Actions npm audit 快照：14 项（9 中危、5 高危、0 严重）。高危依赖包括 `brace-expansion`、`source-map-js`、`undici`、`vite` 和 `zod`；中危项涉及 TypeScript ESLint、`minimatch` 与 Vitest。Zod 3.25.76 的高危修复要求升级到 Zod 4.6.7（主版本变更）；当前保留兼容边界并增加响应大小限制，不能将此缓解描述为漏洞已修复。Runner 上 npm 10.9.9 执行 `npm audit fix --package-lock-only` 与 `npm update --package-lock-only` 均触发 npm 内部 `edgesOut` 错误，因此没有改写或伪称更新了 lockfile。CI 保留完整审计 JSON 报告；依赖升级需先修复工具链问题，再按主版本兼容性单独验证。
+2026-12-12 锁文件审计：`npm audit` 为 0 项（0 Critical / 0 High / 0 Moderate）。已将 Zod 从 3.x 升级至修复版本 4.6.7，并通过完整类型检查、Lint、单元测试与生产构建验证；同时更新 React Router、Vite、Vitest、TypeScript ESLint 和受影响的传递依赖。
+锁文件由 npm 12.2.3 生成。GitHub Node 22 Runner 自带 npm 10.9.9 在执行 `npm audit fix --package-lock-only` 时触发上游 Arborist `edgesOut` 空引用错误；这不是依赖冲突。PR CI 的安装验证仍使用 `npm ci`，另增加 `npm audit --audit-level=high` 安全门槛。
 
 ## 明确边界 / 需要后端或真实环境支持
 
