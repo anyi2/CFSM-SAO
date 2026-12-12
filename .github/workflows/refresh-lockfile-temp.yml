@@ -6,7 +6,7 @@ on:
       - fix/dependency-security-and-calver-version-check
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   refresh:
@@ -49,3 +49,11 @@ jobs:
             npm-audit.json
           if-no-files-found: error
           retention-days: 3
+      - name: Commit refreshed package manifest and lockfile
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "fix(deps): refresh vulnerable dependency versions"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
