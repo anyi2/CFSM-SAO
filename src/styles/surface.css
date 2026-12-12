@@ -2199,6 +2199,55 @@
   gap: 8px;
 }
 
+.ping-loss-strip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 10px 0 0;
+}
+
+/* Align the dashed cursor with the main uPlot chart and avoid a gap between the loss band and chart. */
+.ping-loss-cursor {
+  position: absolute;
+  top: 0;
+  bottom: -10px;
+  width: 0;
+  border-right: 1px dashed #607d8b;
+  pointer-events: none;
+}
+
+.ping-loss-strip + .instance-uplot-wrap.is-large {
+  margin-top: 0;
+}
+
+.ping-loss-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  height: 10px;
+}
+
+.ping-loss-label {
+  flex: none;
+  box-sizing: border-box;
+  padding-right: 8px;
+  font-size: 8px;
+  line-height: 1;
+  color: var(--text-secondary);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ping-loss-row canvas {
+  display: block;
+  flex: none;
+  border-radius: 3px;
+}
+
 .instance-ping-task {
   display: inline-flex;
   align-items: center;
