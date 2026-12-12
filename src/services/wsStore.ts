@@ -1157,6 +1157,8 @@ let realtimeFocusUuid: string | null = null;
 /** 页面在后台超过缓冲期：实时连接已断开、轮询已暂停（见 HIDDEN_REALTIME_PAUSE_DELAY_MS）。 */
 let hiddenPaused = false;
 let hiddenPauseTimer: number | null = null;
+/** 最近一次进入后台的墙钟时刻；移动端后台冻结定时器时，用于回前台判断是否需要补快照。 */
+let hiddenSince = 0;
 /** 站长设的单次实时连接时长上限（毫秒，0 = 不限），由 RealtimeSessionPrompt 从 `/api/config` 带进来。 */
 let sessionLimitMs = 0;
 /** 本次实时连接从何时开始计时；没有连接时为 0。 */
@@ -1317,21 +1319,36 @@ function pauseRealtimeForHidden() {
 
 function handleVisibilityChange() {
   if (document.hidden) {
+    if (hiddenSince === 0) hiddenSince = Date.now();
     if (!hiddenPaused && hiddenPauseTimer == null) {
       hiddenPauseTimer = window.setTimeout(pauseRealtimeForHidden, HIDDEN_REALTIME_PAUSE_DELAY_MS);
     }
     return;
   }
+  const awayMs = hiddenSince > 0 ? Date.now() - hiddenSince : 0;
+  hiddenSince = 0;
   if (hiddenPauseTimer != null) {
     window.clearTimeout(hiddenPauseTimer);
     hiddenPauseTimer = null;
   }
-  if (!hiddenPaused) return;
+  // 移动端系统可能冻结后台 JS 定时器；墙钟超过缓冲期时，即使暂停定时器未触发也要恢复并补拉快照。
+  if (!hiddenPaused && awayMs < HIDDEN_REALTIME_PAUSE_DELAY_MS) return;
   hiddenPaused = false;
   // 因为连接到时限而暂停的，仍等用户点「继续」—— resumeRealtime 里的 realtimePaused() 会挡住。
   resumeRealtime();
 }
 
+
+function handlePageShow(event: PageTransitionEvent) {
+  if (!event.persisted || document.hidden || !started) return;
+  hiddenSince = 0;
+  if (hiddenPauseTimer != null) {
+    window.clearTimeout(hiddenPauseTimer);
+    hiddenPauseTimer = null;
+  }
+  hiddenPaused = false;
+  resumeRealtime();
+}
 function expireRealtimeSession() {
   sessionTimer = null;
   if (sessionLimitMs <= 0 || sessionExpired || connectionsByBase.size === 0) return;
@@ -1423,6 +1440,7 @@ function ensureStarted() {
 
   ensureScrollTrackingStarted();
   document.addEventListener("visibilitychange", handleVisibilityChange);
+  window.addEventListener("pageshow", handlePageShow);
   // 在后台标签页里打开（比如中键新开）时不会触发 visibilitychange，照样开始计缓冲期。
   if (document.hidden) handleVisibilityChange();
   void bootstrap();
@@ -1467,9 +1485,11 @@ function stopStore() {
   closeAllConnections();
   resetWsCoalesceState();
   document.removeEventListener("visibilitychange", handleVisibilityChange);
+  window.removeEventListener("pageshow", handlePageShow);
   if (hiddenPauseTimer != null) window.clearTimeout(hiddenPauseTimer);
   hiddenPauseTimer = null;
   hiddenPaused = false;
+  hiddenSince = 0;
   sessionExpired = false;
   latestBaseByServerId = new Map();
   if (onlineTimer != null) {
