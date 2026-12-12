@@ -200,6 +200,7 @@ API_BASE=https://your-cfsm.example
 - Playwright 桌面端和移动端浏览器冒烟测试。
 - 大规模节点场景的性能冒烟测试。
 - 当前版本更新日志检查。
+- npm 依赖安全审计：High / Critical 漏洞会阻止 PR 合并与正式构建发布。
 
 PR 合并到 `main` 后，GitHub Actions 会构建静态主题并发布到 `dist`。该分支是自动生成的发布产物，请勿手工修改。
 

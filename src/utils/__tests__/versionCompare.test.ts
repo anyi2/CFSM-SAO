@@ -6,6 +6,10 @@ describe("compareVersions", () => {
     expect(compareVersions("1.2.15", "1.2.9")).toBeGreaterThan(0);
     expect(compareVersions("1.2", "1.2.0")).toBe(0);
     expect(compareVersions("v1.2.15", "1.2.15")).toBe(0);
+    // Anyi2 uses CalVer (YYYY.MM.DD), not WAOR's upstream SemVer sequence.
+    expect(compareVersions("2026.12.12", "2026.12.11")).toBeGreaterThan(0);
+    expect(compareVersions("2027.01.01", "2026.12.31")).toBeGreaterThan(0);
+    expect(isNewerVersion("2026.12.12", "2026.12.11")).toBe(true);
   });
 
   it("ranks a pre-release below the release with the same number (backend style)", () => {

@@ -6,15 +6,15 @@ import { fetchWithTimeout } from "@/utils/abort";
  * - 后端：`/api/config` 的 `version`；最新版 `last_workers_version` **只在登录后下发**
  *   （后端文档：自定义主题不要依赖匿名请求展示升级提示），所以提醒只给登录站长看。
  * - 主题：当前版本读页面里的 `<meta name="theme-version">`（构建时写入，后端反代主题时原样保留）；
- *   最新版读本仓库 `dist` 分支产物里的同一个 meta —— 发布流程保证 dist 只在正式版推 main 后才更新，
- *   preview 不会让站长看到「有新版」。走 raw.githubusercontent.com（后端 CSP 的 connect-src 默认放行），
- *   只在登录后查，结果在本机缓存 12 小时（失败 1 小时），访客不会多出任何第三方请求。
+ *   最新版读取 Anyi2/CFSM-SAO 的 `dist` 分支中的同一个 meta，和上游 WAOR 的 SemVer 完全分离。
+ *   走 raw.githubusercontent.com（后端 CSP 的 connect-src 默认放行），只在登录站长时查；
+ *   成功结果缓存 12 小时、失败缓存 1 小时。
  */
 
 export const THEME_RELEASE_INDEX_URL =
-  "https://raw.githubusercontent.com/WAOR/CFSM-SAO/dist/index.html";
+  "https://raw.githubusercontent.com/anyi2/CFSM-SAO/dist/index.html";
 
-const LATEST_THEME_CACHE_KEY = "cfsm-sao:theme-latest-version";
+const LATEST_THEME_CACHE_KEY = "anyi2-cfsm-sao:theme-latest-version:v1";
 const LATEST_THEME_TTL_MS = 12 * 60 * 60 * 1000;
 const LATEST_THEME_FAILURE_TTL_MS = 60 * 60 * 1000;
 const LATEST_THEME_TIMEOUT_MS = 8_000;
@@ -47,7 +47,9 @@ interface CachedLatestVersion {
 
 function readCachedLatest(): CachedLatestVersion | null {
   try {
+    // 丢弃此前误读 WAOR 上游 SemVer 的缓存，避免 2.x 上游版本污染 Anyi2 CalVer 比较。
     window.localStorage.removeItem("cfsm-luminaplus:theme-latest-version");
+    window.localStorage.removeItem("cfsm-sao:theme-latest-version");
     const parsed: unknown = JSON.parse(window.localStorage.getItem(LATEST_THEME_CACHE_KEY) ?? "null");
     if (!parsed || typeof parsed !== "object") return null;
     const entry = parsed as Record<string, unknown>;
