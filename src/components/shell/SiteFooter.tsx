@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
 import { GitBranch, ExternalLink } from "lucide-react";
-import clsx from "clsx";
 import { usePublicConfig } from "@/hooks/usePublicConfig";
-import { useThemeUpdate } from "@/hooks/useThemeUpdate";
+import { useVersionInfo } from "@/hooks/useVersionInfo";
+import { formatVersionLabel } from "@/utils/versionCompare";
 
 const CFSM_VERSION_STORAGE_KEY = "cfsmtheme:version";
 
 export function SiteFooter() {
   const { data: publicConfig } = usePublicConfig();
   const rawVersion = publicConfig?.version?.trim();
-  const { hasUpdate, currentVersion, latestVersion, releaseUrl, toggleMockUpdate } = useThemeUpdate();
+  const { theme } = useVersionInfo();
+  const hasUpdate = Boolean(theme.update);
+  const currentVersion = theme.current ? formatVersionLabel(theme.current) : "版本未知";
+  const latestVersion = theme.update ? formatVersionLabel(theme.update) : currentVersion;
+  const releaseUrl = "https://github.com/anyi2/CFSM-SAO/tree/dist";
 
   // 缓存与持久化 CFSM 版本号，避免刷新时因网络异步返回导致胶囊宽度从短变长闪烁
   const [cachedVersion, setCachedVersion] = useState<string>(() => {
@@ -38,12 +42,11 @@ export function SiteFooter() {
       <div className="home-footer-capsule">
         {/* 左侧呼吸点与 CFSM 探针标识及版本 */}
         <div className="home-footer-brand">
-          <button
-            type="button"
-            className={clsx("home-footer-pulse", hasUpdate && "has-update")}
-            title={hasUpdate ? `发现新版本 ${latestVersion} (点击可切换预览状态)` : "状态正常 (点击可切换更新预览)"}
-            onClick={toggleMockUpdate}
-            aria-label="版本状态指示点"
+          <span
+            className={`home-footer-pulse${hasUpdate ? " has-update" : ""}`}
+            title={hasUpdate ? `Anyi2 主题发现新版本 ${latestVersion}` : "Anyi2 主题版本状态正常"}
+            role="img"
+            aria-label={hasUpdate ? `发现主题更新 ${latestVersion}` : "主题版本状态正常"}
           />
           <a
             href="https://github.com/huilang-me/CF-Server-Monitor/"
@@ -75,7 +78,7 @@ export function SiteFooter() {
             target="_blank"
             rel="noopener noreferrer"
             className="home-footer-version"
-            title={`当前版本 ${currentVersion} · 发现新版本 ${latestVersion} (点击前往 GitHub 查看更新)`}
+            title={`当前版本 ${currentVersion} · Anyi2 已发布新版本 ${latestVersion}（点击查看正式构建）`}
           >
             <span className="home-footer-ticker-viewport">
               <span className="home-footer-ticker-track">
@@ -91,7 +94,7 @@ export function SiteFooter() {
             </span>
           </a>
         ) : (
-          <span className="home-footer-version" title={`主题版本 ${currentVersion}`}>
+          <span className="home-footer-version" title={`Anyi2 主题版本 ${currentVersion}`}>
             <GitBranch size={10} className="home-footer-branch-icon" aria-hidden="true" />
             <span>{currentVersion}</span>
           </span>
