@@ -16,7 +16,8 @@ import { useHomeNodeSummaries } from "@/hooks/useNode";
 import { getNodeMetricsSnapshot } from "@/services/wsStore";
 import { useCarrierNames, usePublicConfig } from "@/hooks/usePublicConfig";
 import { useHourlyClock } from "@/hooks/useClock";
-import { useThemeUpdate } from "@/hooks/useThemeUpdate";
+import { useVersionInfo } from "@/hooks/useVersionInfo";
+import { formatVersionLabel } from "@/utils/versionCompare";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useAllPingOverview } from "@/hooks/usePingOverview";
 import { calculateCarrierLoss } from "@/utils/carrierLoss";
@@ -66,7 +67,9 @@ import { HelpTab } from "./tabs/HelpTab";
 
 export function ThemeManage() {
   const now = useHourlyClock();
-  const { currentVersion, hasUpdate } = useThemeUpdate();
+  const { theme } = useVersionInfo();
+  const currentVersion = theme.current ? formatVersionLabel(theme.current) : "版本未知";
+  const hasUpdate = Boolean(theme.update);
   const { setAppearance } = usePreferences();
   const {
     data: config,
