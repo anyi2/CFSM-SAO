@@ -34,7 +34,7 @@ export function SiteFooter() {
   const cfsmVersion = activeVersion ? `v${activeVersion}` : "";
 
   return (
-    <footer className="home-site-footer site-footer" aria-label="站点与主题版本信息">
+    <footer className="home-site-footer site-footer" aria-label="站点、主题与定制版本信息">
       <div className="home-footer-capsule">
         {/* 左侧呼吸点与 CFSM 探针标识及版本 */}
         <div className="home-footer-brand">
@@ -119,6 +119,18 @@ export function SiteFooter() {
           </svg>
           <span>GitHub</span>
           <ExternalLink size={9} className="home-footer-external-icon" aria-hidden="true" />
+        </a>
+      </div>
+      <div className="home-footer-attribution">
+        <span>Customized by Anyi2</span>
+        <span aria-hidden="true">·</span>
+        <a
+          href="https://github.com/anyi2/CFSM-SAO"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Anyi2 定制版本源码仓库"
+        >
+          anyi2/CFSM-SAO
         </a>
       </div>
     </footer>
