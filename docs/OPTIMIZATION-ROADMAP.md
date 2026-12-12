@@ -7,7 +7,7 @@
 - 项目版本锁文件与 `package.json` 对齐。
 - 补齐 `npm run package`：构建并生成仅包含 `index.html` 和 `assets/` 的 ZIP 安装包。
 - 构建输出验证 HTML/CSS/JS 本地资源引用，区分 CFSM 宿主资源与主题自身资源。
-- Preview CI 包含 TypeScript、Lint、单元测试、生产构建、资源完整性、ZIP 完整性、Playwright 桌面/移动端冒烟测试，以及 1000 台桌面端 / 100 台移动端模拟节点压力测试。
+- PR CI 与正式构建工作流包含 TypeScript、Lint、单元测试、生产构建、资源完整性、ZIP 完整性、Playwright 桌面/移动端冒烟测试，以及 1000 台桌面端 / 100 台移动端模拟节点压力测试。
 - WebSocket 重连增加冷却期持续探测与前台恢复重连；服务端以 1008 拒绝订阅时不进行无意义重试。
 - 支持系统减少动态效果偏好。
 - 多节点实时快照对比（最多 5 台）。
@@ -18,8 +18,8 @@
 
 ## 安全审计状态
 
-2026-12-12 锁文件审计：`npm audit` 为 0 项（0 Critical / 0 High / 0 Moderate）。已将 Zod 从 3.x 升级至修复版本 4.6.7，并通过完整类型检查、Lint、单元测试与生产构建验证；同时更新 React Router、Vite、Vitest、TypeScript ESLint 和受影响的传递依赖。
-锁文件由 npm 12.2.3 生成。GitHub Node 22 Runner 自带 npm 10.9.9 在执行 `npm audit fix --package-lock-only` 时触发上游 Arborist `edgesOut` 空引用错误；这不是依赖冲突。PR CI 的安装验证仍使用 `npm ci`，另增加 `npm audit --audit-level=high` 安全门槛。
+2026-12-12 锁文件审计：`npm audit` 为 0 项（0 Critical / 0 High / 0 Moderate）。已将 Zod 从 3.x 升级至修复版本 4.6.7，并更新 React Router、Vite、Vitest、TypeScript ESLint 和受影响的传递依赖；PR CI 将重新验证类型、Lint、单元测试和构建。
+锁文件由 npm 12.2.3 生成。GitHub Node 22 Runner 自带 npm 10.9.9 在执行 `npm audit fix --package-lock-only` 时触发 npm Arborist `edgesOut` 空引用错误；这不是依赖冲突。安装验证仍使用 `npm ci`，PR 与正式构建均增加 `npm audit --audit-level=high` 安全门槛。
 
 ## 明确边界 / 需要后端或真实环境支持
 
@@ -38,6 +38,8 @@
 - [ ] `npm run verify:build`
 - [ ] `npm run package` 与 ZIP 检查
 - [ ] Playwright 桌面 / 移动端冒烟测试
-- [ ] Preview Actions 完整成功（包括大规模节点虚拟渲染压测）
-- [ ] `dist-preview` 发布 commit SHA 与 preview 源码 commit 对应
+- [ ] PR CI 完整成功（包括大规模节点虚拟渲染压测和依赖安全门槛）
+- [ ] 合并 `main` 后正式 Build theme 完整成功
+- [ ] `dist` 发布 commit 的主题版本标记、入口 HTML 和 assets 完整性核验
+- [ ] 如需在线预览：`dist-preview` commit SHA 与 preview 源码 commit 对应
 - [ ] 真实 CFSM 站点验收
