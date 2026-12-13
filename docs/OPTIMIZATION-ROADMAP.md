@@ -15,11 +15,19 @@
 - CFSM API JSON 响应在解析前执行 64 MiB 流式上限；错误响应另限制为 64 KiB，降低异常/恶意大载荷造成浏览器内存耗尽的风险。
 - 浏览器离线通知（仅当主题页保持打开且浏览器允许通知时运行）。
 - 首页分组/地区筛选支持保存为本设备本地预设；不会覆盖后台共享配置或现有卡片/排序偏好。
+- 连接诊断中心：集中展示 API 同步、WebSocket 实时样本、节点在线概况与最近故障时间；支持导出脱敏诊断 JSON，不包含节点 UUID、IP、站点 URL、JWT 或 Cookie。
 
 ## 安全审计状态
 
 2026-12-12 锁文件审计：`npm audit` 为 0 项（0 Critical / 0 High / 0 Moderate）。已将 Zod 从 3.x 升级至修复版本 4.6.7，并更新 React Router、Vite、Vitest、TypeScript ESLint 和受影响的传递依赖；PR CI 将重新验证类型、Lint、单元测试和构建。
 锁文件由 npm 12.2.3 生成。GitHub Node 22 Runner 自带 npm 10.9.9 在执行 `npm audit fix --package-lock-only` 时触发 npm Arborist `edgesOut` 空引用错误；这不是依赖冲突。安装验证仍使用 `npm ci`，PR 与正式构建均增加 `npm audit --audit-level=high` 安全门槛。
+
+## 连接诊断中心的数据口径
+
+- WebSocket「已连接」只表示传输通道当前可用，不等于最近一定收到节点样本；面板分别显示连接状态与最后有效样本时间。
+- 节点在线状态沿用 CFSM 口径：优先使用后端在线标记，缺少标记时按最后上报时间 5 分钟阈值推导。
+- API 同步成功时间与 WebSocket 样本时间分开记录；部分站点失败单独显示，不把它误报成全站故障。
+- 导出仅包含汇总状态、计数和时间戳；不导出节点标识、IP、站点地址、认证信息或原始响应。
 
 ## 明确边界 / 需要后端或真实环境支持
 
