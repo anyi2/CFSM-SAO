@@ -14,6 +14,7 @@ import { useMetricColorsSync } from "@/hooks/useMetricColors";
 import { useNodeStoreStatus } from "@/hooks/useNode";
 import { getAdminUrl } from "@/services/cfsm/config";
 import { HomeSkeleton } from "./HomeSkeleton";
+import { ConnectionDiagnostics } from "./ConnectionDiagnostics";
 export function AppShell() {
   useAppearance();
   useSiteMetadata();
@@ -97,7 +98,9 @@ export function AppShell() {
               {siteName}
             </span>
           </div>
-          <div className="flex items-center gap-2 min-w-9" />
+          <div className="flex items-center gap-2 min-w-9">
+            {isDataRoute && !isCheckingAccess && !accessError && !awaitingVerification && !isPrivateVisitor && <ConnectionDiagnostics />}
+          </div>
         </div>
       </header>
       <main className="app-main flex-1 px-3 pb-8 pt-6 sm:px-5 md:px-6 lg:px-8">

@@ -46,6 +46,11 @@ export interface StoreStatusSnapshot {
    * 是否继续。页面停在断开前的数据；这不是故障，别当「同步异常」提示。
    */
   realtimeSessionExpired: boolean;
+  lastSyncAttemptAt: number;
+  lastSuccessfulSyncAt: number;
+  lastApiFailureAt: number;
+  lastRealtimeSampleAt: number;
+  failedSiteCount: number;
 }
 
 export interface HomeNodeSummary {
@@ -473,6 +478,11 @@ let storeStatusSnapshot: StoreStatusSnapshot = {
   realtimeConnected: false,
   partial: false,
   realtimeSessionExpired: false,
+  lastSyncAttemptAt: 0,
+  lastSuccessfulSyncAt: 0,
+  lastApiFailureAt: 0,
+  lastRealtimeSampleAt: 0,
+  failedSiteCount: 0,
 };
 let scrollIdleTimer: number | null = null;
 let scrollTrackingStarted = false;
@@ -637,6 +647,11 @@ let hydrated = false;
 let nodeInfoError = false;
 let realtimeConnected = false;
 let partialSites = false;
+let lastSyncAttemptAt = 0;
+let lastSuccessfulSyncAt = 0;
+let lastApiFailureAt = 0;
+let lastRealtimeSampleAt = 0;
+let failedSiteCount = 0;
 let syncPromise: Promise<void> | null = null;
 let syncController: AbortController | null = null;
 
@@ -701,6 +716,8 @@ async function performServersSync() {
 
   const controller = new AbortController();
   syncController = controller;
+  lastSyncAttemptAt = Date.now();
+  commit(state, { storeStatus: true });
   try {
     const snapshot = await getServersSnapshot({
       signal: controller.signal,
@@ -709,6 +726,8 @@ async function performServersSync() {
     if (controller.signal.aborted) return;
 
     const now = Date.now();
+    lastSuccessfulSyncAt = now;
+    failedSiteCount = snapshot.failedBases.length;
     const { servers: snapshotServers, baseByServerId } = withUnreachableSiteServers(snapshot);
     const servers = sortServers(snapshotServers);
     const order = servers.map((server) => server.id);
@@ -838,8 +857,8 @@ async function performServersSync() {
     retainPingNodes(order);
 
     const sysConfigChanged = updateSysConfigSnapshot(snapshot.sysConfig);
-    const storeStatusChanged =
-      !hydrated || nodeInfoError || partialSites !== snapshot.partial;
+    // 成功同步时间属于诊断状态，即使节点数据没有变化也要通知诊断面板。
+    const storeStatusChanged = true;
     hydrated = true;
     nodeInfoError = false;
     partialSites = snapshot.partial;
@@ -876,6 +895,7 @@ async function performServersSync() {
   } catch (error) {
     if (!controller.signal.aborted) {
       nodeInfoError = true;
+      lastApiFailureAt = Date.now();
       commit({ ...state, failureStreak: state.failureStreak + 1 }, { storeStatus: true });
     }
     throw error;
@@ -1203,7 +1223,13 @@ function updateWsSubscriptions(baseByServerId: Map<string, string>) {
     connectionsByBase.set(
       base,
       createWsConnection(base, ids, {
-        onBatch: enqueueWsSamples,
+        onBatch: (samples) => {
+          if (samples.length > 0) {
+            lastRealtimeSampleAt = Date.now();
+            commit(state, { storeStatus: true });
+          }
+          enqueueWsSamples(samples);
+        },
         onAvailabilityChange: (available) => {
           if (available) connectedBases.add(base);
           else connectedBases.delete(base);
@@ -1509,6 +1535,11 @@ function stopStore() {
   hydrated = false;
   nodeInfoError = false;
   partialSites = false;
+  lastSyncAttemptAt = 0;
+  lastSuccessfulSyncAt = 0;
+  lastApiFailureAt = 0;
+  lastRealtimeSampleAt = 0;
+  failedSiteCount = 0;
   started = false;
   bootstrapAttempts = 0;
 }
@@ -1579,7 +1610,12 @@ export function getStoreStatusSnapshot(): StoreStatusSnapshot {
     storeStatusSnapshot.nodeInfoError === nodeInfoError &&
     storeStatusSnapshot.realtimeConnected === realtimeConnected &&
     storeStatusSnapshot.partial === partialSites &&
-    storeStatusSnapshot.realtimeSessionExpired === sessionExpired
+    storeStatusSnapshot.realtimeSessionExpired === sessionExpired &&
+    storeStatusSnapshot.lastSyncAttemptAt === lastSyncAttemptAt &&
+    storeStatusSnapshot.lastSuccessfulSyncAt === lastSuccessfulSyncAt &&
+    storeStatusSnapshot.lastApiFailureAt === lastApiFailureAt &&
+    storeStatusSnapshot.lastRealtimeSampleAt === lastRealtimeSampleAt &&
+    storeStatusSnapshot.failedSiteCount === failedSiteCount
   ) {
     return storeStatusSnapshot;
   }
@@ -1590,6 +1626,11 @@ export function getStoreStatusSnapshot(): StoreStatusSnapshot {
     realtimeConnected,
     partial: partialSites,
     realtimeSessionExpired: sessionExpired,
+    lastSyncAttemptAt,
+    lastSuccessfulSyncAt,
+    lastApiFailureAt,
+    lastRealtimeSampleAt,
+    failedSiteCount,
   };
   return storeStatusSnapshot;
 }
