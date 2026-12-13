@@ -99,7 +99,7 @@ export function AppShell() {
             </span>
           </div>
           <div className="flex items-center gap-2 min-w-9">
-            <ConnectionDiagnostics />
+            {isDataRoute && !isCheckingAccess && !accessError && !awaitingVerification && !isPrivateVisitor && <ConnectionDiagnostics />}
           </div>
         </div>
       </header>
