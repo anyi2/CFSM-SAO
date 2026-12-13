@@ -136,6 +136,14 @@ const EMPTY_STORE_STATUS = {
   failureStreak: 0,
   hydrated: false,
   nodeInfoError: false,
+  realtimeConnected: false,
+  partial: false,
+  realtimeSessionExpired: false,
+  lastSyncAttemptAt: 0,
+  lastSuccessfulSyncAt: 0,
+  lastApiFailureAt: 0,
+  lastRealtimeSampleAt: 0,
+  failedSiteCount: 0,
 } as const;
 
 /**
