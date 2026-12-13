@@ -857,8 +857,8 @@ async function performServersSync() {
     retainPingNodes(order);
 
     const sysConfigChanged = updateSysConfigSnapshot(snapshot.sysConfig);
-    const storeStatusChanged =
-      !hydrated || nodeInfoError || partialSites !== snapshot.partial;
+    // 成功同步时间属于诊断状态，即使节点数据没有变化也要通知诊断面板。
+    const storeStatusChanged = true;
     hydrated = true;
     nodeInfoError = false;
     partialSites = snapshot.partial;
