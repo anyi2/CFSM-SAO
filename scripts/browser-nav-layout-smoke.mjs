@@ -69,7 +69,9 @@ try {
         diagnosticsRight: Math.round(diagnosticRect.right * 100) / 100,
         triggerLeft: Math.round(triggerRect.left * 100) / 100,
         groupRight: Math.round(groupRect.right * 100) / 100,
+        groupLeft: Math.round(groupRect.left * 100) / 100,
         triggerRight: Math.round(triggerRect.right * 100) / 100,
+        brandRight: Math.round(document.querySelector(".mao-nav-brand-left").getBoundingClientRect().right * 100) / 100,
         viewportWidth: window.innerWidth,
       };
     });
@@ -82,6 +84,8 @@ try {
       );
     } else if (geometry.triggerRight > viewport.width + 1 || geometry.groupRight > viewport.width + 1) {
       failures.push(`${viewport.name}: 顶部操作区超出视口右边界`);
+    } else if (geometry.groupLeft < geometry.brandRight) {
+      failures.push(`${viewport.name}: 站点标题区与顶部操作区发生重叠`);
     }
 
     await trigger.click();
@@ -95,13 +99,6 @@ try {
       );
     } catch {
       failures.push(`${viewport.name}: 展开快捷栏后未让出诊断入口位置`);
-    }
-
-    if (viewport.width <= 1023) {
-      const brandHidden = await page.locator(".mao-nav-brand-left").evaluate(
-        (element) => getComputedStyle(element).visibility === "hidden",
-      );
-      if (!brandHidden) failures.push(`${viewport.name}: 展开快捷栏后站点标题未让位`);
     }
 
     const viewButton = page.getByRole("button", { name: "切换卡片视图" });
