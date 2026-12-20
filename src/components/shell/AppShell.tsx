@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { Lock, WifiOff, RotateCw, ArrowRight } from "lucide-react";
 import { TurnstileGate } from "./TurnstileGate";
@@ -20,11 +20,6 @@ import { useThemeSettings } from "@/hooks/useThemeSettings";
 export function AppShell() {
   const [controlsExpanded, setControlsExpanded] = useState(false);
   const themeSettings = useThemeSettings();
-  useEffect(() => {
-    document.body.classList.toggle("is-nav-controls-expanded", controlsExpanded);
-    return () => document.body.classList.remove("is-nav-controls-expanded");
-  }, [controlsExpanded]);
-
   useAppearance();
   useSiteMetadata();
   useMetricColorsSync();
