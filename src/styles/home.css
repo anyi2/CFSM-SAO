@@ -44,7 +44,6 @@
    Chrome 87，并覆盖平板宽度；折叠后站点名立即恢复。PC 端（>= 1024px）保持常驻不撤出。 */
 @media (max-width: 1023px) {
 
-  .home-dashboard.is-controls-expanded .home-brand,
   body.is-nav-controls-expanded .mao-nav-brand-left {
     visibility: hidden;
     opacity: 0;
@@ -60,8 +59,18 @@
 /* 顶栏左侧标题与图标基础样式（桌面端保持稳定静态，杜绝初次渲染或断点计算引发的位移动画抖动） */
 .mao-nav-brand-left {
   display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
   align-items: center;
   gap: 10px;
+}
+
+.mao-top-nav-actions {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
 }
 
 .home-overview {
@@ -82,11 +91,6 @@
   background: #f4f5f7;
   padding-top: env(safe-area-inset-top, 0px);
   transition: border-color 160ms ease, background 160ms ease;
-}
-
-/* 首页浮动快捷栏与站点导航共用右上角：为 36px 折叠按钮及 8px 间距预留空间，避免遮挡诊断入口。 */
-.mao-top-nav-bar.has-floating-controls .mao-top-nav-actions {
-  margin-right: 44px;
 }
 
 :root[data-appearance="dark"] .mao-top-nav-bar {
