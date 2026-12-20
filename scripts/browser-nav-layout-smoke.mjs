@@ -22,6 +22,7 @@ async function waitForCollapsed(page, label) {
   try {
     await page.waitForFunction(
       () => document.querySelector(".floating-controls-trigger")?.getAttribute("aria-expanded") === "false",
+      null,
       { timeout: 3_000 },
     );
   } catch {
@@ -86,6 +87,8 @@ try {
         () =>
           document.querySelector(".floating-controls-trigger")?.getAttribute("aria-expanded") === "true" &&
           !document.querySelector('button[aria-label="连接诊断"]'),
+        null,
+        null,
         { timeout: 3_000 },
       );
     } catch {
