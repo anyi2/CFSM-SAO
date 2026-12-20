@@ -1,11 +1,8 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SiteFooter } from "@/components/shell/SiteFooter";
 import { NodeGrid } from "@/components/node/NodeGrid";
-import { FloatingControls } from "@/components/shell/FloatingControls";
 import { Spinner } from "@/components/ui/Spinner";
-import { useNodeStoreStatus } from "@/hooks/useNode";
-import { useThemeSettings } from "@/hooks/useThemeSettings";
 import { safeLazy } from "@/utils/safeLazy";
 
 const ThemeManage = safeLazy(() =>
@@ -13,23 +10,8 @@ const ThemeManage = safeLazy(() =>
 );
 
 function HomeDashboard() {
-  const [controlsExpanded, setControlsExpanded] = useState(false);
-  const themeSettings = useThemeSettings();
-  const { hydrated: storeHydrated } = useNodeStoreStatus();
-  const homeReady = themeSettings.isReady && storeHydrated;
-
-  useEffect(() => {
-    document.body.classList.toggle("is-nav-controls-expanded", controlsExpanded);
-    return () => {
-      document.body.classList.remove("is-nav-controls-expanded");
-    };
-  }, [controlsExpanded]);
-
   return (
-    <div
-      className={`home-dashboard relative${controlsExpanded ? " is-controls-expanded" : ""}`}
-    >
-      {homeReady && <FloatingControls onExpandedChange={setControlsExpanded} />}
+    <div className="home-dashboard relative">
       <NodeGrid />
       <SiteFooter />
     </div>

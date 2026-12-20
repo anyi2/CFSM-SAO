@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 const homeCss = readFileSync(new URL("../home.css", import.meta.url), "utf8");
 const surfaceCss = readFileSync(new URL("../surface.css", import.meta.url), "utf8");
-const homeSource = readFileSync(new URL("../../pages/Home.tsx", import.meta.url), "utf8");
 const controlsSource = readFileSync(
   new URL("../../components/shell/FloatingControls.tsx", import.meta.url),
   "utf8",
@@ -25,8 +24,8 @@ const routerSource = readFileSync(new URL("../../router.tsx", import.meta.url), 
 describe("home responsive layout contracts", () => {
   it("uses an explicit expanded state through tablet widths without :has()", () => {
     expect(homeCss).not.toContain(":has(");
-    expect(homeCss).toMatch(/@media \(max-width: 1023px\)[\s\S]*\.home-dashboard\.is-controls-expanded \.home-brand/);
-    expect(homeSource).toContain("onExpandedChange={setControlsExpanded}");
+    expect(homeCss).toMatch(/\.mao-nav-brand-left\s*\{[^}]*min-width: 0;[^}]*flex: 1 1 auto;/s);
+    expect(appShellSource).toContain("onExpandedChange={setControlsExpanded}");
   });
 
   it("keeps both horizontal edges inside viewport safe areas", () => {
@@ -44,7 +43,11 @@ describe("home responsive layout contracts", () => {
   });
 
   it("resets child panels on collapse and keeps home-only routing out of controls", () => {
-    expect(controlsSource).toContain("if (nextCollapsed) setColorsOpen(false)");
+    expect(controlsSource).toContain("const collapseControls = () => {");
+    expect(controlsSource).toContain("setColorsOpen(false)");
+    expect(controlsSource).toContain("runAndCollapse(toggleMode)");
+    expect(controlsSource).toContain("rootRef.current?.contains(target)");
+    expect(controlsSource).toContain('event.key === "Escape"');
     expect(controlsSource).not.toContain("useLocation");
     expect(controlsSource).not.toContain("useSearchParams");
     expect(controlsSource).not.toContain("usePublicConfig");
@@ -71,8 +74,17 @@ describe("home responsive layout contracts", () => {
     );
     expect(loadingBranch).not.toContain("<HomeBrand");
     expect(loadingBranch).not.toContain("<Spinner");
-    expect(homeSource).toContain("const homeReady = themeSettings.isReady && storeHydrated");
-    expect(homeSource).toContain("{homeReady && <FloatingControls");
+    expect(appShellSource).toContain("themeSettings.isReady && homeStoreStatus.hydrated");
+    expect(appShellSource).toContain("<FloatingControls onExpandedChange={setControlsExpanded} />");
+  });
+
+  it("keeps diagnostics and quick controls in one flow layout and auto-collapses", () => {
+    expect(appShellSource).toContain("!controlsExpanded && <ConnectionDiagnostics />");
+    expect(appShellSource).toContain("<FloatingControls onExpandedChange={setControlsExpanded} />");
+    expect(surfaceCss).toMatch(/\.floating-controls\s*\{[^}]*position: relative/s);
+    expect(surfaceCss).not.toMatch(/\.floating-controls\s*\{[^}]*position: fixed/s);
+    expect(controlsSource).toContain('document.addEventListener("pointerdown", handlePointerDown, true)');
+    expect(controlsSource).toContain('document.addEventListener("keydown", handleKeyDown)');
   });
 
   it("keeps access and initial home hydration behind one shell-owned spinner", () => {

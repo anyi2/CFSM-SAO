@@ -15,7 +15,11 @@ import { useNodeStoreStatus } from "@/hooks/useNode";
 import { getAdminUrl } from "@/services/cfsm/config";
 import { HomeSkeleton } from "./HomeSkeleton";
 import { ConnectionDiagnostics } from "./ConnectionDiagnostics";
+import { FloatingControls } from "./FloatingControls";
+import { useThemeSettings } from "@/hooks/useThemeSettings";
 export function AppShell() {
+  const [controlsExpanded, setControlsExpanded] = useState(false);
+  const themeSettings = useThemeSettings();
   useAppearance();
   useSiteMetadata();
   useMetricColorsSync();
@@ -75,9 +79,9 @@ export function AppShell() {
     <div className="relative flex min-h-screen flex-col">
       <TurnstileGate />
       {/* SAO 风格顶部导航 Bar 框架 */}
-      <header className={isHomeDashboard ? "mao-top-nav-bar has-floating-controls" : "mao-top-nav-bar"}>
-        <div className="mx-auto flex h-14 w-full max-w-430 items-center justify-between px-3 sm:px-5 md:px-6 lg:px-8">
-          <div className="mao-nav-brand-left flex items-center gap-2.5">
+      <header className="mao-top-nav-bar">
+        <div className="mx-auto flex h-14 w-full max-w-430 items-center gap-3 px-3 sm:px-5 md:px-6 lg:px-8">
+          <div className="mao-nav-brand-left min-w-0 flex flex-1 items-center gap-2.5">
             <svg
               width="20"
               height="20"
@@ -98,8 +102,9 @@ export function AppShell() {
               {siteName}
             </span>
           </div>
-          <div className="mao-top-nav-actions flex items-center gap-2 min-w-9">
-            {isDataRoute && !isCheckingAccess && !accessError && !awaitingVerification && !isPrivateVisitor && <ConnectionDiagnostics />}
+          <div className="mao-top-nav-actions flex shrink-0 items-center gap-2 min-w-9">
+            {isDataRoute && !isCheckingAccess && !accessError && !awaitingVerification && !isPrivateVisitor && !controlsExpanded && <ConnectionDiagnostics />}
+            {isHomeDashboard && themeSettings.isReady && homeStoreStatus.hydrated && <FloatingControls onExpandedChange={setControlsExpanded} />}
           </div>
         </div>
       </header>
