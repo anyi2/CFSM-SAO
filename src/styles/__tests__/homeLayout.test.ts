@@ -24,9 +24,7 @@ const routerSource = readFileSync(new URL("../../router.tsx", import.meta.url), 
 describe("home responsive layout contracts", () => {
   it("uses an explicit expanded state through tablet widths without :has()", () => {
     expect(homeCss).not.toContain(":has(");
-    expect(homeCss).toMatch(
-      /@media \(max-width: 1023px\)[\s\S]*body\.is-nav-controls-expanded \.mao-nav-brand-left/,
-    );
+    expect(homeCss).toMatch(/\.mao-nav-brand-left\s*\{[^}]*min-width: 0;[^}]*flex: 1 1 auto;/s);
     expect(appShellSource).toContain("onExpandedChange={setControlsExpanded}");
   });
 
