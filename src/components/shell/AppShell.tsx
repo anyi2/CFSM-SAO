@@ -75,7 +75,7 @@ export function AppShell() {
     <div className="relative flex min-h-screen flex-col">
       <TurnstileGate />
       {/* SAO 风格顶部导航 Bar 框架 */}
-      <header className="mao-top-nav-bar">
+      <header className={isHomeDashboard ? "mao-top-nav-bar has-floating-controls" : "mao-top-nav-bar"}>
         <div className="mx-auto flex h-14 w-full max-w-430 items-center justify-between px-3 sm:px-5 md:px-6 lg:px-8">
           <div className="mao-nav-brand-left flex items-center gap-2.5">
             <svg
@@ -94,11 +94,11 @@ export function AppShell() {
               <path d="M16.924 11.132a5 5 0 1 0 -4.056 5.792" />
               <path d="M3 12a9 9 0 1 0 9 -9" />
             </svg>
-            <span className="mao-nav-title" title={siteName}>
+            <span className="mao-nav-title min-w-0 truncate" title={siteName}>
               {siteName}
             </span>
           </div>
-          <div className="flex items-center gap-2 min-w-9">
+          <div className="mao-top-nav-actions flex items-center gap-2 min-w-9">
             {isDataRoute && !isCheckingAccess && !accessError && !awaitingVerification && !isPrivateVisitor && <ConnectionDiagnostics />}
           </div>
         </div>
