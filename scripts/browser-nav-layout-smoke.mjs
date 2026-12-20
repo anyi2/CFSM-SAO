@@ -69,6 +69,7 @@ try {
         diagnosticsRight: Math.round(diagnosticRect.right * 100) / 100,
         triggerLeft: Math.round(triggerRect.left * 100) / 100,
         groupRight: Math.round(groupRect.right * 100) / 100,
+        triggerRight: Math.round(triggerRect.right * 100) / 100,
         viewportWidth: window.innerWidth,
       };
     });
@@ -79,6 +80,8 @@ try {
       failures.push(
         `${viewport.name}: 诊断入口与折叠按钮发生重叠/间距不足（${geometry.gap}px）`,
       );
+    } else if (geometry.triggerRight > viewport.width + 1 || geometry.groupRight > viewport.width + 1) {
+      failures.push(`${viewport.name}: 顶部操作区超出视口右边界`);
     }
 
     await trigger.click();
