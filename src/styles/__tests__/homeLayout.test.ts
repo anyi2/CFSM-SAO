@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 const homeCss = readFileSync(new URL("../home.css", import.meta.url), "utf8");
 const surfaceCss = readFileSync(new URL("../surface.css", import.meta.url), "utf8");
-const homeSource = readFileSync(new URL("../../pages/Home.tsx", import.meta.url), "utf8");
 const controlsSource = readFileSync(
   new URL("../../components/shell/FloatingControls.tsx", import.meta.url),
   "utf8",
@@ -25,8 +24,10 @@ const routerSource = readFileSync(new URL("../../router.tsx", import.meta.url), 
 describe("home responsive layout contracts", () => {
   it("uses an explicit expanded state through tablet widths without :has()", () => {
     expect(homeCss).not.toContain(":has(");
-    expect(homeCss).toMatch(/@media \(max-width: 1023px\)[\s\S]*\.home-dashboard\.is-controls-expanded \.home-brand/);
-    expect(homeSource).toContain("onExpandedChange={setControlsExpanded}");
+    expect(homeCss).toMatch(
+      /@media \(max-width: 1023px\)[\s\S]*body\.is-nav-controls-expanded \.mao-nav-brand-left/,
+    );
+    expect(appShellSource).toContain("onExpandedChange={setControlsExpanded}");
   });
 
   it("keeps both horizontal edges inside viewport safe areas", () => {
@@ -79,12 +80,11 @@ describe("home responsive layout contracts", () => {
     expect(appShellSource).toContain("<FloatingControls onExpandedChange={setControlsExpanded} />");
   });
 
-
   it("keeps diagnostics and quick controls in one flow layout and auto-collapses", () => {
     expect(appShellSource).toContain("!controlsExpanded && <ConnectionDiagnostics />");
     expect(appShellSource).toContain("<FloatingControls onExpandedChange={setControlsExpanded} />");
-    expect(surfaceCss).toMatch(/\.floating-controls\\s*\\{[^}]*position: relative/s);
-    expect(surfaceCss).not.toMatch(/\.floating-controls\\s*\\{[^}]*position: fixed/s);
+    expect(surfaceCss).toMatch(/\.floating-controls\s*\{[^}]*position: relative/s);
+    expect(surfaceCss).not.toMatch(/\.floating-controls\s*\{[^}]*position: fixed/s);
     expect(controlsSource).toContain('document.addEventListener("pointerdown", handlePointerDown, true)');
     expect(controlsSource).toContain('document.addEventListener("keydown", handleKeyDown)');
   });
