@@ -532,7 +532,7 @@
 }
 
 @media (max-width: 360px) {
-  .floating-controls-row,
+  .floating-controls-bar,
   .floating-controls-actions,
   .floating-controls .floating-controls-appearance {
     gap: 6px;
