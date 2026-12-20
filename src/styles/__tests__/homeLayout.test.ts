@@ -44,7 +44,11 @@ describe("home responsive layout contracts", () => {
   });
 
   it("resets child panels on collapse and keeps home-only routing out of controls", () => {
-    expect(controlsSource).toContain("if (nextCollapsed) setColorsOpen(false)");
+    expect(controlsSource).toContain("const collapseControls = () => {");
+    expect(controlsSource).toContain("setColorsOpen(false)");
+    expect(controlsSource).toContain("runAndCollapse(toggleMode)");
+    expect(controlsSource).toContain("rootRef.current?.contains(target)");
+    expect(controlsSource).toContain('event.key === "Escape"');
     expect(controlsSource).not.toContain("useLocation");
     expect(controlsSource).not.toContain("useSearchParams");
     expect(controlsSource).not.toContain("usePublicConfig");
@@ -71,8 +75,18 @@ describe("home responsive layout contracts", () => {
     );
     expect(loadingBranch).not.toContain("<HomeBrand");
     expect(loadingBranch).not.toContain("<Spinner");
-    expect(homeSource).toContain("const homeReady = themeSettings.isReady && storeHydrated");
-    expect(homeSource).toContain("{homeReady && <FloatingControls");
+    expect(appShellSource).toContain("themeSettings.isReady && homeStoreStatus.hydrated");
+    expect(appShellSource).toContain("<FloatingControls onExpandedChange={setControlsExpanded} />");
+  });
+
+
+  it("keeps diagnostics and quick controls in one flow layout and auto-collapses", () => {
+    expect(appShellSource).toContain("!controlsExpanded && <ConnectionDiagnostics />");
+    expect(appShellSource).toContain("<FloatingControls onExpandedChange={setControlsExpanded} />");
+    expect(surfaceCss).toMatch(/\.floating-controls\\s*\\{[^}]*position: relative/s);
+    expect(surfaceCss).not.toMatch(/\.floating-controls\\s*\\{[^}]*position: fixed/s);
+    expect(controlsSource).toContain('document.addEventListener("pointerdown", handlePointerDown, true)');
+    expect(controlsSource).toContain('document.addEventListener("keydown", handleKeyDown)');
   });
 
   it("keeps access and initial home hydration behind one shell-owned spinner", () => {
