@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ChevronLeft,
@@ -66,6 +66,7 @@ export function FloatingControls({
   const themeSettings = useThemeSettings();
   const { isPriceVisible, togglePriceVisibility } = usePriceVisibility();
   const { failureStreak } = useNodeStoreStatus();
+  const rootRef = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState(true);
   const [colorsOpen, setColorsOpen] = useState(false);
   const [colorsMounted, setColorsMounted] = useState(false);
@@ -94,35 +95,62 @@ export function FloatingControls({
     return () => onExpandedChange?.(false);
   }, [onExpandedChange]);
 
-  // 仅监听用户主动的滚轮/触摸滑动手势（wheel / touchmove），100% 免疫任何 DOM 尺寸变化或重排引发的 scroll 事件
+  // 展开状态下，点击快捷栏外部或按 Escape 自动收起；滚轮/滑动仍沿用原有自动收起行为。
   useEffect(() => {
     if (collapsed) return;
 
-    const handleUserScroll = () => {
+    const closeControls = () => {
       setCollapsed(true);
       setColorsOpen(false);
       onExpandedChange?.(false);
     };
 
-    window.addEventListener("wheel", handleUserScroll, { passive: true });
-    window.addEventListener("touchmove", handleUserScroll, { passive: true });
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && !rootRef.current?.contains(target)) {
+        closeControls();
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeControls();
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("wheel", closeControls, { passive: true });
+    window.addEventListener("touchmove", closeControls, { passive: true });
 
     return () => {
-      window.removeEventListener("wheel", handleUserScroll);
-      window.removeEventListener("touchmove", handleUserScroll);
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("wheel", closeControls);
+      window.removeEventListener("touchmove", closeControls);
     };
   }, [collapsed, onExpandedChange]);
 
+  const collapseControls = () => {
+    setCollapsed(true);
+    setColorsOpen(false);
+    onExpandedChange?.(false);
+  };
+
+  const runAndCollapse = (action: () => void) => {
+    action();
+    collapseControls();
+  };
+
   const toggleControls = () => {
-    // 收起快捷栏时同时结束子面板状态，避免下次展开时调色盘自动复现。
-    const nextCollapsed = !collapsed;
-    if (nextCollapsed) setColorsOpen(false);
-    setCollapsed(nextCollapsed);
-    onExpandedChange?.(!nextCollapsed);
+    if (collapsed) {
+      setCollapsed(false);
+      onExpandedChange?.(true);
+      return;
+    }
+    collapseControls();
   };
 
   return (
     <div
+      ref={rootRef}
       className={clsx(
         "floating-controls",
         showSyncWarning && "has-warning",
@@ -139,7 +167,7 @@ export function FloatingControls({
               <>
                 <button
                   type="button"
-                  onClick={cycleAppearance}
+                  onClick={() => runAndCollapse(cycleAppearance)}
                   aria-label="切换外观风格"
                   title={`外观：${currentAppearance.label} → ${currentAppearance.nextLabel}`}
                   tabIndex={hiddenTabIndex}
@@ -152,7 +180,7 @@ export function FloatingControls({
                 </button>
                 <button
                   type="button"
-                  onClick={toggleMode}
+                  onClick={() => runAndCollapse(toggleMode)}
                   aria-label="切换卡片视图"
                   aria-pressed={isReducedView}
                   title={`临时切换到${VIEW_MODE_META[nextMode].label}`}
@@ -167,7 +195,7 @@ export function FloatingControls({
                 {showPriceToggle && (
                   <button
                     type="button"
-                    onClick={togglePriceVisibility}
+                    onClick={() => runAndCollapse(togglePriceVisibility)}
                     aria-label={isPriceVisible ? "隐藏价格与资产" : "显示价格与资产"}
                     aria-pressed={!isPriceVisible}
                     title={isPriceVisible ? "临时隐藏价格与资产" : "临时显示价格与资产"}
@@ -204,6 +232,7 @@ export function FloatingControls({
             {showThemeManage && (
               <Link
                 to="/?view=theme-manage"
+                onClick={collapseControls}
                 aria-label="主题设置"
                 title="主题设置"
                 tabIndex={hiddenTabIndex}
@@ -215,6 +244,7 @@ export function FloatingControls({
             {showAdmin && (
               <a
                 href={getAdminUrl()}
+                onClick={collapseControls}
                 aria-label={me?.logged_in ? "管理" : "后台登录"}
                 title={me?.logged_in ? "管理" : "后台登录"}
                 tabIndex={hiddenTabIndex}
