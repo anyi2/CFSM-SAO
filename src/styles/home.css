@@ -40,22 +40,6 @@
 
 }
 
-/* 中小屏的完整快捷栏会占用顶部大部分宽度。由 React 同步显式状态类，兼容
-   Chrome 87，并覆盖平板宽度；折叠后站点名立即恢复。PC 端（>= 1024px）保持常驻不撤出。 */
-@media (max-width: 1023px) {
-
-  body.is-nav-controls-expanded .mao-nav-brand-left {
-    visibility: hidden;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateX(-20px);
-  }
-
-  .mao-nav-brand-left {
-    transition: opacity 200ms ease, visibility 200ms ease, transform 200ms ease;
-  }
-}
-
 /* 顶栏左侧标题与图标基础样式（桌面端保持稳定静态，杜绝初次渲染或断点计算引发的位移动画抖动） */
 .mao-nav-brand-left {
   display: flex;
